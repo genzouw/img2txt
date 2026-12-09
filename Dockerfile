@@ -16,8 +16,8 @@ RUN git clone --depth=1 https://github.com/jhchen/ansize.git . \
   && go mod tidy \
   && CGO_ENABLED=0 go build -ldflags='-s -w' -o /out/ansize .
 
-# Stage 2: ランタイムは alpine 3.23 + Apache + PHP 8.5 (alpine 3.23 で提供される唯一の PHP)
-FROM alpine:3.24
+# Stage 2: ランタイムは alpine + Apache + PHP 8.5
+FROM alpine:3.25
 
 LABEL maintainer="genzouw <genzouw@gmail.com>"
 
@@ -35,14 +35,6 @@ RUN apk add \
     'php85-phar>=8.5.12-r0' \
     tzdata \
     unzip \
-    # CVE-2026-85091 (Snyk: SNYK-ALPINE324-ZLIB-20541555) 対策。
-    # alpine:3.24 のベースイメージは zlib 1.3.2-r0 を含むため、修正版 r1 以上へ更新する
-    'zlib>=1.3.2-r1' \
-    # CVE-2026-140044 対策。
-    # alpine:3.24 のベースイメージは busybox 1.37.0-r31 を含むため、修正版 r32 以上へ更新する
-    'busybox>=1.37.0-r32' \
-    'busybox-binsh>=1.37.0-r32' \
-    'ssl_client>=1.37.0-r32' \
     ; \
   sed -i '/#LoadModule deflate_module modules\/mod_deflate.so/s/^#//' /etc/apache2/httpd.conf
 
