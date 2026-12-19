@@ -3,7 +3,9 @@
 # 元実装は `FROM genzouw/ansize:1.0.3` (alpine 3.10.3 EOL) に依存しており、
 # その base image に積み上がった CVE がそのまま img2txt に流れ込んでいたため、
 # 自前ビルドに切り替えて外部 image への依存を断ち切る。
-FROM golang:1.27-alpine3.23 AS ansize-builder
+# Alpine のマイナー版を固定すると公式 golang イメージの更新対象から外れた際に
+# Go のパッチ版更新も止まるため、最新のサポート対象 Alpine へ追従する `-alpine` を使う。
+FROM golang:1.27-alpine AS ansize-builder
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache git
@@ -21,8 +23,11 @@ FROM alpine:3.25
 
 LABEL maintainer="genzouw <genzouw@gmail.com>"
 
+# ベースイメージに含まれる既存パッケージ（busybox 等）のセキュリティ修正版も取り込むため、
+# 先に apk upgrade を実行する。
 # hadolint ignore=DL3018
-RUN apk add \
+RUN apk upgrade --no-cache \
+  && apk add \
   --no-cache \
     apache2 \
     bash \
