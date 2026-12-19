@@ -26,4 +26,4 @@ permissions:
 
 jobs:
   markdownlint:
-    uses: genzouw/ci-workflows/.github/workflows/markdownlint.yml@c2bbdd85eb0fff2e4d5b261bed6df130b8d67d6a # v1.5.110
+    uses: genzouw/ci-workflows/.github/workflows/markdownlint.yml@63963ae3d9e20161f85ddc1f7c39c125d880556c # v5.0.1
