@@ -52,7 +52,7 @@ docker compose up -d
     - **その他**: CodeQL（PHP は解析対象外）、OSV-Scanner、zizmor、actionlint、shellcheck、Renovate 設定の検証、コスト方針（free-policy）のチェックを実行します。
 
 - **Renovate**:
-  - `.github/renovate.json` の設定に従い、毎日（日本時間 9〜11 時台）DockerベースイメージとGitHub Actionsの更新を確認し、アップデートが必要な場合はプルリクエストを作成します。脆弱性の修正はこの時間帯に限らず作成します。
+  - `.github/renovate.json` の設定に従い、DockerベースイメージとGitHub Actionsの更新があれば、日本時間 9〜11 時台にプルリクエストを作成します。公開日時が取得できる更新は、公開から 3 日経つまでプルリクエストにしません。脆弱性の修正は、この待機期間と時間帯の制限を受けずに作成します。
 
 - **CodeRabbit**:
   - AIを利用した自動コードレビューを行います。レビューコメントは日本語で提供されます。

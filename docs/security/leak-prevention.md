@@ -24,7 +24,7 @@
    - ツール: `.github/workflows/pre-commit.yml`, `.github/workflows/gitleaks.yml`, `.github/workflows/trufflehog.yml`, `.github/workflows/trivy.yml`, `.github/workflows/actionlint.yml`, `.github/workflows/osv-scanner.yml`, `.github/workflows/zizmor.yml` 内の `schedule` トリガー
    - 目的: 定期的にリポジトリ全体（過去の履歴も含む）を再スキャンし、セキュリティリスクを継続的に監視します。
      - pre-commit / Gitleaks / TruffleHog / Trivy: 過去に漏洩したリスクや、シークレット検知パターンのアップデートに伴う新たな検知、外部依存関係の新たな脆弱性や漏洩リスクの検知。特に pre-commit ワークフローのスケジュール実行により、リポジトリの最新状態に対する各種フックによる漏洩チェックが定期的に自動実行されます。TruffleHog は `schedule` トリガー実行時のみ `--only-verified` を外し、検証非対応のシークレットも含めて検知対象とすることで、CI 検知（push/pull_request）よりも広範囲の監査を行います。
-     - Renovate: ワークフローの `schedule` トリガーではなく `.github/renovate.json` の `schedule` に従い、毎日（日本時間 9〜11 時台）Docker ベースイメージと GitHub Actions の更新を確認します。
+     - Renovate: ワークフローの `schedule` トリガーではなく `.github/renovate.json` の設定に従い、Docker ベースイメージと GitHub Actions の更新のプルリクエストを日本時間 9〜11 時台に作成します。公開日時が取得できる更新は、公開から 3 日経つまでプルリクエストにしません。脆弱性の修正は、この待機期間と時間帯の制限を受けずに作成します。
      - actionlint / zizmor: GitHub Actions ワークフロー自体の定期 lint や、ワークフローのセキュリティ脆弱性パターンの定期監視（不適切なインジェクションや過剰な権限設定の検知）。
      - osv-scanner: ソースコード上の依存パッケージに潜む OSS 脆弱性（OSV データベースに基づく）の定期監査。
 
