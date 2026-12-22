@@ -40,6 +40,10 @@ jobs:
           fi
 
       - name: Run pre-commit
+        env:
+          # no-commit-to-branch は main への直接コミットを止めるフックで、コミットしない CI には判定対象が無い。
+          # main を checkout する実行 (push / schedule / workflow_dispatch) が必ず失敗するため、CI でだけ除外する。
+          SKIP: no-commit-to-branch
         run: |
           if command -v pre-commit >/dev/null 2>&1; then
             pre-commit run --all-files
