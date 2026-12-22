@@ -1,5 +1,8 @@
 name: pre-commit
 
+# 必須チェック (context: "Run pre-commit hooks") のため paths フィルタ禁止。
+# job 名を変えるときは、genzouw/genzouw.com の terraform/environments/github/main.tf にある
+# required_status_checks_extra_contexts も合わせて変える (古い名前を待ち続けてマージできなくなる)。
 on:
   push:
     branches: [main]
