@@ -18,14 +18,15 @@ fail() {
   exit 1
 }
 
-# request <幅>: 応答本文を $body に保存し、ステータスコードを出力する
+# request <幅> [画像の URL]: 応答本文を $body に保存し、ステータスコードを出力する
 request() {
-  curl -sS --max-time 30 -o "$body" -w '%{http_code}' "${base_url}/?url=${source_url}&w=$1"
+  curl -sS --max-time 30 -o "$body" -w '%{http_code}' "${base_url}/?url=${2:-$source_url}&w=$1"
 }
 
+# expect_status <期待するステータス> <幅> <説明> [画像の URL]
 expect_status() {
   local actual
-  actual=$(request "$2")
+  actual=$(request "$2" "${4:-}")
   [[ $actual == "$1" ]] || fail "$3: HTTP $1 を期待したが $actual"
 }
 
@@ -57,6 +58,15 @@ expect_status 422 20 '画像でない'
 echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==' |
   docker exec -i "$container" sh -c "base64 -d >$source_path"
 expect_ansi 20 '失敗した後の再要求'
+
+# 有効な画像でも http/https 以外では取得しない。
+# file:///dev/zero は制限が外れるとディスクを使い切るため、テストには使わない
+expect_status 502 22 'file スキーム' "file://$source_path"
+
+# サイズの上限を超える応答は保存しない
+docker exec "$container" truncate -s 20000001 /var/www/localhost/htdocs/large.png
+expect_status 502 23 'サイズの上限超過' 'http://localhost:8080/large.png'
+[[ $(db_files | wc -l) -eq 1 ]] || fail '取得を拒否した後にファイルが残っている'
 
 # 修正前の実装が残した空のキャッシュは作り直す
 cache_name=$(printf '%s' "${source_url}#21" | openssl dgst -sha256 -r | cut -d ' ' -f 1)

@@ -37,8 +37,12 @@ function createCache(string $escapedUrl, int $width, string $cacheFile): void
     $escapedImageFile = escapeshellarg($imageFile);
     $escapedAnsiFile = escapeshellarg($ansiFile);
 
+    // 取得結果はディスクに保存するため、スキーム・サイズ・時間を制限して使い切りを防ぐ。
+    // --globoff: URL の [] や {} を複数の要求に展開させない
+    $curlLimits = "--globoff --proto '=http,https' --proto-redir '=http,https' --max-filesize 20000000 --max-time 30";
+
     // -f: 4xx/5xx の応答本文を画像として扱わない。--: "-" で始まる値を curl のオプションにしない
-    exec("curl -f -L -A 'Mozilla/5.0 (Windows NT 6.1; Win64; x64; rv:59.0) Gecko/20100101 Firefox/59.0' -sS -o {$escapedImageFile} -- {$escapedUrl} 2>&1", $curlOutput, $curlStatus);
+    exec("curl -f -L {$curlLimits} -A 'Mozilla/5.0 (Windows NT 6.1; Win64; x64; rv:59.0) Gecko/20100101 Firefox/59.0' -sS -o {$escapedImageFile} -- {$escapedUrl} 2>&1", $curlOutput, $curlStatus);
     if ($curlStatus !== 0) {
         fail(502, 'Could not fetch image', "curl exit={$curlStatus} " . implode(' ', $curlOutput));
     }
