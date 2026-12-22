@@ -17,14 +17,14 @@
 1. **CI 検知（GitHub Actions環境）**:
    - ツール: `.github/workflows/pre-commit.yml` (GitHub Actions 上の pre-commit), `.github/workflows/gitleaks.yml` (GitHub Actions 上の gitleaks), `.github/workflows/trufflehog.yml` (TruffleHog) および `.github/workflows/codeql.yml` (CodeQL)
    - 目的: プルリクエスト作成時やブランチプッシュ時に、リモートリポジトリ側でシークレット混入がないかチェックします。特に `.github/workflows/pre-commit.yml` によって CI 環境でも `pre-commit run --all-files` を実行し、開発者がローカルで `--no-verify` を用いてコミットを強制した場合でも、確実に追加のフック（`detect-private-key` など）が適用される水際対策の確実なブロックを構成しています。TruffleHog は `--only-verified` を用い、実際に有効なクレデンシャルのみを厳格に検知・ブロックします（検証非対応のシークレットは検知されないため、gitleaks 等での多層防御が前提となります）。
-   - CodeQL: さらに、JavaScript / TypeScript のコード（フロントエンドおよびインフラの CDKTF コード等）を対象に、CodeQL によるセマンティック解析を実行します。これにより、変数へのシークレットのハードコードや、外部へのデータフローなど、静的なパターンマッチング（gitleaks等）では検知が難しいロジックレベルの漏洩リスクを検知します。
+   - CodeQL: `.github/workflows/codeql.yml` で、GitHub Actions のワークフロー定義（`actions`）と JavaScript（`javascript`。このリポジトリでは `commitlint.config.js` のみ）を解析します。CodeQL は PHP に対応していないため、アプリケーション本体の `html/index.php` は解析されません。
    - Trivy (コンテナイメージスキャン): `ci.yml` にて、ビルドされた Docker イメージに対して Trivy を実行し、OS パッケージやライブラリの脆弱性だけでなく、イメージ内に混入したシークレット（`.env` ファイルの誤ったコピーやハードコードされた認証情報など）をスキャンしてブロックします。
 
 1. **定期監査（スケジュール実行）**:
    - ツール: `.github/workflows/pre-commit.yml`, `.github/workflows/gitleaks.yml`, `.github/workflows/trufflehog.yml`, `.github/workflows/trivy.yml`, `.github/workflows/actionlint.yml`, `.github/workflows/osv-scanner.yml`, `.github/workflows/zizmor.yml` 内の `schedule` トリガー
    - 目的: 定期的にリポジトリ全体（過去の履歴も含む）を再スキャンし、セキュリティリスクを継続的に監視します。
      - pre-commit / Gitleaks / TruffleHog / Trivy: 過去に漏洩したリスクや、シークレット検知パターンのアップデートに伴う新たな検知、外部依存関係の新たな脆弱性や漏洩リスクの検知。特に pre-commit ワークフローのスケジュール実行により、リポジトリの最新状態に対する各種フックによる漏洩チェックが定期的に自動実行されます。TruffleHog は `schedule` トリガー実行時のみ `--only-verified` を外し、検証非対応のシークレットも含めて検知対象とすることで、CI 検知（push/pull_request）よりも広範囲の監査を行います。
-     - Dependabot: 日次スケジュール（Daily）とグループ化機能による、依存パッケージ（Docker, GitHub Actions, npm, Terraform / CDKTF）の定期的な棚卸しと更新。
+     - Renovate: ワークフローの `schedule` トリガーではなく `.github/renovate.json` の `schedule` に従い、毎日（日本時間 9〜11 時台）Docker ベースイメージと GitHub Actions の更新を確認します。
      - actionlint / zizmor: GitHub Actions ワークフロー自体の定期 lint や、ワークフローのセキュリティ脆弱性パターンの定期監視（不適切なインジェクションや過剰な権限設定の検知）。
      - osv-scanner: ソースコード上の依存パッケージに潜む OSS 脆弱性（OSV データベースに基づく）の定期監査。
 
@@ -295,12 +295,12 @@ GitHub リポジトリの設定から、**GitHub Secret Scanning** および **P
 
 ### インフラ識別子の過剰検知防止と対象ファイル峻別
 
-`.gitleaks.toml` では、インフラ識別子のルールごとに例外の範囲を分けています。
+`.gitleaks.toml` では、インフラ識別子のルールごとに例外の範囲を分けています。以下の `infra/.*\.ts` は `.gitleaks.toml` の設定上の例外で、このリポジトリに `infra/` ディレクトリはありません。
 
 - `cloud-run-url` (`*.run.app`) と `cloudflare-pages-url` (`*.pages.dev`): 仕様上公開が必要な URL のため、`infra/.*\.ts`、`docs/.*\.md`、`README.md` を例外にしています。
 - `gcp-workload-identity`、`gcp-secret-manager`、`aws-internal-endpoint`: 実プロジェクト番号や実リソースパスそのものを検知するルールで、公開が必要なものではありません。例外は `infra/.*\.ts` のみです。ドキュメントにはダミー値（例: `projects/000000000000/...`）を使ってください。
 
-これにより、GCP プロジェクトIDと同様に開発時の false positive（過剰検知）を防ぎつつ、フロントエンドやバックエンドコードへのハードコードは厳格にブロックします。
+これにより、GCP プロジェクトIDと同様に開発時の false positive（過剰検知）を防ぎつつ、それ以外のコードへのハードコードは厳格にブロックします。
 
 ## AI エージェントの作業跡と .env.local のコミット防止 (二重の防御)
 
