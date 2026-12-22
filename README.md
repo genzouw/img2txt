@@ -3,6 +3,12 @@
 このリポジトリは、画像ファイルをUnixターミナルで表示可能な色付きのアスキーアートに変換するWeb API（img2txt）のソースコードを含んでいます。
 PHPとDockerを使用して構築されています。
 
+## 本番環境との関係
+
+本番の <https://img2txt.genzouw.com> は、このリポジトリのコードでは動いていません。インフラ定義（別リポジトリ）にある別の実装で配信しており、キャッシュの失効やエラー時の応答などの挙動が `html/index.php` と異なります。
+
+このリポジトリのコードはローカル実行用です。`html/index.php` を変更しても、本番の挙動は変わりません。
+
 ## 特徴
 
 - 画像ファイルをUnix端末に表示できる色付きのアスキーアート（テキスト）に変換します。
@@ -37,15 +43,17 @@ docker compose up -d
 このリポジトリでは、以下のツールを使用してコード品質を維持し、セキュリティを確保しています。
 
 - **GitHub Actions**:
-  - プルリクエストおよび `main` ブランチへのプッシュ時に、以下のチェックを自動的に実行します。
+  - プルリクエストおよび `main` ブランチへのプッシュ時に、以下のチェックを自動的に実行します（一部は対象ファイルを変更した場合だけ実行します）。
     - **PHP Lint**: PHPコードの構文エラーをチェックします。
     - **Hadolint**: `Dockerfile` のベストプラクティスをチェックします。
-    - **Trivy**: DockerイメージのOSおよびライブラリの脆弱性をスキャンします。
+    - **Trivy**: DockerイメージのOSおよびライブラリの脆弱性と、リポジトリのファイルをスキャンします。
     - **markdownlint**: Markdown ドキュメントの構文・スタイルを `markdownlint-cli2` でチェックします。
     - **Smoke test**: 失敗した変換がキャッシュに残らないことを、起動したコンテナで確認します。
+    - **シークレット検知**: gitleaks、TruffleHog、pre-commit で認証情報の混入をチェックします。
+    - **その他**: CodeQL（PHP は解析対象外）、OSV-Scanner、zizmor、actionlint、shellcheck、Renovate 設定の検証、コスト方針（free-policy）のチェックを実行します。
 
-- **Dependabot**:
-  - 毎週定期的にDockerおよびGitHub Actionsの依存関係をチェックし、アップデートが必要な場合は自動的にプルリクエストを作成します。
+- **Renovate**:
+  - `.github/renovate.json` の設定に従い、DockerベースイメージとGitHub Actionsの更新があれば、日本時間 9〜11 時台にプルリクエストを作成します。公開日時が取得できる更新は、公開から 3 日経つまでプルリクエストにしません。脆弱性の修正は、この待機期間と時間帯の制限を受けずに作成します。
 
 - **CodeRabbit**:
   - AIを利用した自動コードレビューを行います。レビューコメントは日本語で提供されます。
@@ -53,11 +61,11 @@ docker compose up -d
 ## ディレクトリ構造
 
 - `html/`: Webアプリケーションのソースコード（PHPファイルなど）が含まれています。
-- `db/`: データベースファイルが格納されるディレクトリです。
+- `db/`: 変換結果のキャッシュを保存するディレクトリです（`html/index.php` が `db/<sha256>` に書き込みます）。
 - `Dockerfile`: アプリケーションを実行するためのDockerイメージの構築手順を定義しています。
 - `compose.yaml`: サービスとボリュームの設定を定義しています。
 - `.github/workflows/ci.yml`: GitHub ActionsのCIワークフローを定義しています。
-- `.github/dependabot.yml`: Dependabotの設定ファイルです。
+- `.github/renovate.json`: Renovateの設定ファイルです。
 - `.coderabbit.yaml`: CodeRabbitの設定ファイルです。
 
 ## ライセンス
