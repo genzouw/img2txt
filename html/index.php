@@ -2,6 +2,65 @@
 
 $dbDir = dirname(__DIR__) . '/db';
 
+/**
+ * エラー応答を返して終了する。理由はエラーログに残す。
+ */
+function fail(int $status, string $message, string $detail): never
+{
+    error_log("img2txt: {$message}: {$detail}");
+    http_response_code($status);
+    echo $message, PHP_EOL;
+    exit;
+}
+
+/**
+ * 画像を取得して変換し、成功した結果だけをキャッシュに置く。
+ * 一時ファイルに書き終えてから rename するため、他の要求が書きかけを読むことはない。
+ */
+function createCache(string $escapedUrl, int $width, string $cacheFile): void
+{
+    $dbDir = dirname($cacheFile);
+    if (!is_writable($dbDir)) {
+        fail(500, 'Could not write cache', "{$dbDir} is not writable");
+    }
+
+    $imageFile = tempnam($dbDir, 'img');
+    $ansiFile = tempnam($dbDir, 'ans');
+    // fail() の exit でも実行されるため、失敗した場合も一時ファイルは残らない
+    register_shutdown_function(static function () use ($imageFile, $ansiFile): void {
+        foreach ([$imageFile, $ansiFile] as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+    });
+    $escapedImageFile = escapeshellarg($imageFile);
+    $escapedAnsiFile = escapeshellarg($ansiFile);
+
+    // 取得結果はディスクに保存するため、スキーム・サイズ・時間を制限して使い切りを防ぐ。
+    // --globoff: URL の [] や {} を複数の要求に展開させない
+    $curlLimits = "--globoff --proto '=http,https' --proto-redir '=http,https' --max-filesize 20000000 --max-time 30";
+
+    // -f: 4xx/5xx の応答本文を画像として扱わない。--: "-" で始まる値を curl のオプションにしない
+    exec("curl -f -L {$curlLimits} -A 'Mozilla/5.0 (Windows NT 6.1; Win64; x64; rv:59.0) Gecko/20100101 Firefox/59.0' -sS -o {$escapedImageFile} -- {$escapedUrl} 2>&1", $curlOutput, $curlStatus);
+    if ($curlStatus !== 0) {
+        fail(502, 'Could not fetch image', "curl exit={$curlStatus} " . implode(' ', $curlOutput));
+    }
+
+    // ansize は変換に失敗しても終了コード 0 で終わるため、出力ファイルが空でないことも確かめる
+    exec("ansize {$escapedImageFile} {$escapedAnsiFile} {$width} 2>&1", $ansizeOutput, $ansizeStatus);
+    clearstatcache(true, $ansiFile);
+    if ($ansizeStatus !== 0 || filesize($ansiFile) === 0) {
+        fail(422, 'Could not convert image', "ansize exit={$ansizeStatus} " . implode(' ', array_slice($ansizeOutput, 0, 3)));
+    }
+
+    // tempnam は 0600 で作るため、従来のキャッシュと同じ権限にする
+    chmod($ansiFile, 0644);
+    if (!rename($ansiFile, $cacheFile)) {
+        fail(500, 'Could not write cache', $cacheFile);
+    }
+}
+
 $url = urldecode($_GET['url'] ?? '');
 
 if (isset($_GET['url']) && parse_url($url)) {
@@ -17,14 +76,19 @@ if (isset($_GET['url']) && parse_url($url)) {
     }
 
     $sha256Url = hash('sha256', "{$url}#{$width}");
+    $cacheFile = "{$dbDir}/{$sha256Url}";
     $escapedUrl = escapeshellarg($url);
     $escapedChar = escapeshellarg($char);
 
     header('Content-Type: text/plain;charset=UTF-8');
-    $shell = "(
-        cat {$dbDir}/{$sha256Url} \
-          || curl -L -A 'Mozilla/5.0 (Windows NT 6.1; Win64; x64; rv:59.0) Gecko/20100101 Firefox/59.0' -sS {$escapedUrl} | ansize /dev/stdin {$dbDir}/{$sha256Url} {$width} \
-      ) \
+
+    // 0 バイトのキャッシュは過去の失敗で残ったものなので、無いものとして作り直す
+    if (!is_file($cacheFile) || filesize($cacheFile) === 0) {
+        createCache($escapedUrl, $width, $cacheFile);
+    }
+
+    $escapedCacheFile = escapeshellarg($cacheFile);
+    $shell = "cat {$escapedCacheFile} \
         | sed 's/m1/m0/g' \
         | sed 's/m0/m{$escapedChar}/g' \
         | sed 's/^\(\e[^\e]*\)\{{$trimLeft}\}//; s/\(\e[^\e]*\)\{{$trimRight}\}$//; ' \

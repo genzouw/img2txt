@@ -75,6 +75,21 @@ jobs:
       - name: Run Hadolint
         run: hadolint Dockerfile
 
+  smoke-test:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t img2txt:smoke .
+
+      # 失敗した変換をキャッシュに残さないことを、起動したコンテナで確かめる
+      - name: Run smoke test
+        run: tests/smoke.sh img2txt:smoke
+
   security-scan-docker:
     name: Trivy image scan
     runs-on: ubuntu-latest

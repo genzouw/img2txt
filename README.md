@@ -48,6 +48,7 @@ docker compose up -d
     - **Hadolint**: `Dockerfile` のベストプラクティスをチェックします。
     - **Trivy**: DockerイメージのOSおよびライブラリの脆弱性と、リポジトリのファイルをスキャンします。
     - **markdownlint**: Markdown ドキュメントの構文・スタイルを `markdownlint-cli2` でチェックします。
+    - **Smoke test**: 失敗した変換がキャッシュに残らないことを、起動したコンテナで確認します。
     - **シークレット検知**: gitleaks、TruffleHog、pre-commit で認証情報の混入をチェックします。
     - **その他**: CodeQL（PHP は解析対象外）、OSV-Scanner、zizmor、actionlint、shellcheck、Renovate 設定の検証、コスト方針（free-policy）のチェックを実行します。
 
