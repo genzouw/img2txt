@@ -123,7 +123,7 @@ jobs:
           tar -xzf "/tmp/${TARBALL}" -C /tmp trivy
           sudo install -m 0755 /tmp/trivy /usr/local/bin/trivy
 
-      # Issue #20 で Dockerfile を alpine:3.22 + Go 1.26 マルチステージへ刷新し、
+      # Issue #20 で Dockerfile をマルチステージビルドへ刷新し、
       # 旧 base image (genzouw/ansize:1.0.3 / alpine 3.10.3 EOL) 由来の CVE を解消した。
       # CRITICAL/HIGH + --ignore-unfixed で 0 件を維持するため exit-code 1 で blocking する。
       - name: Run Trivy on built image

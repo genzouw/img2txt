@@ -40,8 +40,7 @@ RUN apk upgrade --no-cache \
     'php85-phar>=8.5.12-r0' \
     tzdata \
     unzip \
-    ; \
-  sed -i '/#LoadModule deflate_module modules\/mod_deflate.so/s/^#//' /etc/apache2/httpd.conf
+  && sed -i '/#LoadModule deflate_module modules\/mod_deflate.so/s/^#//' /etc/apache2/httpd.conf
 
 RUN addgroup -g 1000 -S appgroup \
   && adduser -u 1000 -S -G appgroup appuser \
